@@ -1,4 +1,4 @@
-import type { StaffSession } from '../types/inventory.ts'
+import { isStaffRole, type StaffSession } from '../types/inventory.ts'
 
 export const ADMIN_API_VERSION = 1
 export const ADMIN_API_VERSION_HEADER = 'X-Silug-Admin-Api-Version'
@@ -105,7 +105,7 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
     async restoreSession(): Promise<StaffSession | null> {
       try {
         const session = await request<StaffSession>('/admin/session')
-        if (!session?.user?.id || !['administrator','operator','viewer'].includes(session.role)) throw new Error('The backend returned an invalid staff session.')
+        if (!session?.user?.id || !isStaffRole(session.role)) throw new Error('The backend returned an invalid staff session.')
         authenticatedSession = true
         return session
       } catch (error) { authenticatedSession = false; if (error instanceof AdminApiError && error.status === 401) return null; throw error }
@@ -118,7 +118,7 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
         const result = await request<{ token?: string }>('/admin/auth/sign-in/email', { method: 'POST', body: { email: email.trim().toLowerCase(), password } })
         token = typeof result.token === 'string' ? result.token : null
         const session = await request<StaffSession>('/admin/session')
-        if (!session?.user?.id || !['administrator','operator','viewer'].includes(session.role)) throw new Error('The backend returned an invalid staff session.')
+        if (!session?.user?.id || !isStaffRole(session.role)) throw new Error('The backend returned an invalid staff session.')
         authenticatedSession = true
         return session
       } catch (error) { token = null; authenticatedSession = false; throw error }

@@ -7,7 +7,7 @@ import { boardStatuses, type Board, type BoardStatus, type BoardInput, type Inve
 const props=defineProps<{refreshKey?:number}>()
 const emit = defineEmits<{ open: [moduleId: string] }>()
 const { api, session } = useAdminContext()
-const canWrite = computed(() => ['administrator','operator'].includes(session.value?.role || ''))
+const canWrite = computed(() => session.value?.role === 'administrator')
 const inventory = shallowRef<InventoryPage | null>(null), selected = shallowRef<Board | null>(null)
 const search=ref(''),status=ref<BoardStatus|''>(''),page=ref(1),loading=ref(false),loadError=ref(''),notice=ref(''),saving=ref(false),formError=ref('')
 const dialog=useTemplateRef<HTMLDialogElement>('board-dialog')

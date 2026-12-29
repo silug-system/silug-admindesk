@@ -87,6 +87,9 @@ try {
   const staffDialog = page.getByRole('dialog');
   await staffDialog.getByLabel('Name', { exact: true }).fill('Example Staff');
   await staffDialog.getByLabel('Email address', { exact: true }).fill('example-staff@example.test');
+  const staffRole = staffDialog.getByRole('combobox', { name: 'Role', exact: true });
+  expect(await staffRole.locator('option').allTextContents()).toEqual(['Viewer', 'Admin']);
+  await staffRole.selectOption('administrator');
   await capture('add-staff', staffDialog);
   await staffDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

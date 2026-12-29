@@ -25,10 +25,10 @@ On reload, **Checking your session…** restores an unexpired session before ope
 protected pages. A session-check outage shows **Session unavailable** and **Try again**.
 Expiry or revoked access requires sign-in. The sign-in form is sized for browser use.
 
-Administrators have **Board inventory**, **Mobile users**, **Organizations**,
-**AdminDesk staff**, **Activity** and **Settings**. Operators can write inventory;
-viewers can read inventory/activity. Mobile directories and staff management
-require administrator access. There is no public sign-up or password-reset form.
+Admin staff have **Board inventory**, **Mobile users**, **Organizations**,
+**AdminDesk staff**, **Activity** and **Settings**. Admin can write inventory and
+manage staff; Viewer can read inventory/activity. Mobile directories, precise
+location and telemetry require Admin. There is no public sign-up or password-reset form.
 
 ![Actual website sign-in and branded browser header. The board illustration is conceptual artwork, not a photograph of hardware.](assets/sign-in.png)
 
@@ -61,7 +61,7 @@ or locks do not prevent mobile registration: a unit may register before appearin
 
 ## 3. Register or update a board
 
-Prerequisites: administrator/operator access and the physical board identifier.
+Prerequisites: Admin staff access and the physical board identifier.
 
 1. Select **Register board**.
 2. Enter **Board ID**: exactly 16 hexadecimal characters, digits 0-9 or letters
@@ -91,8 +91,8 @@ the draft before saving; the website does not silently discard it.
 
 ## 4. Inspect stored operations and location
 
-Administrator access is required for mobile associations, precise GPS and telemetry.
-Operators/viewers see inventory metadata and an explicit access restriction instead.
+Admin staff access is required for mobile associations, precise GPS and telemetry.
+Viewer sees inventory metadata and an explicit access restriction instead.
 
 1. Open a board and inspect **Registration**, **Operational snapshot** and
    **Last reported location**. Select **Refresh** for the latest stored response.
@@ -117,7 +117,7 @@ timestamps are not stored; no historical track or real-time hardware verificatio
 
 ## 5. Browse mobile users and organizations
 
-Administrator access is required. These directories are read-only; they do not
+Admin staff access is required. These directories are read-only; they do not
 grant staff access, change mobile permissions or transfer ownership.
 
 1. Open **Mobile users** to see names, emails, verification, organization and unit counts.
@@ -136,11 +136,13 @@ grant staff access, change mobile permissions or transfer ownership.
 
 ## 6. Manage AdminDesk staff
 
-Administrator access is required. Staff and mobile accounts remain separate,
-including when their email addresses match.
+Admin staff access is required. AdminDesk has only **Admin** and **Viewer** staff
+roles. Admin is stored internally as `administrator`. Staff and mobile accounts
+remain separate, including when their email addresses match.
 
 1. Open **AdminDesk staff**, then **Add staff**.
-2. Enter **Name**, **Email address** and **Role**: Viewer, Operator or Administrator.
+2. Enter **Name**, **Email address** and **Role**: **Viewer** or **Admin**. The form
+   explains each role's access before you create the account.
 3. Select **Create staff account**.
 4. In **Save the temporary password**, use **Copy password** or copy manually.
    Save/share it privately before selecting **I saved it privately**.
@@ -149,12 +151,16 @@ The password is displayed once. Closing the dialog, leaving the page or signing
 out clears this copy. It is not emailed. The label temporary does not imply an
 expiry or forced change. Ask your administrator if it is lost; no reset form exists.
 
-![Actual Add staff form with example values. The form was cancelled; no password was created or captured.](assets/add-staff.png)
+![Actual Add staff form with Admin selected and its access explained. Exactly two roles are available: Viewer and Admin. The example was cancelled; no account or password was created.](assets/add-staff.png)
 
 To change access, find the person, select **Edit access**, change **Role** or clear
 **Active staff account**, then **Save access**. Disabling staff or restricting a
 role revokes sessions. Your own access and the last active administrator are
 protected. Deactivation does not delete the account or alter mobile access.
+
+The staff-role migration converts legacy AdminDesk Operator grants to Viewer.
+Mobile account and organization membership roles are unchanged; a mobile Operator
+role does not grant AdminDesk staff access.
 
 <!-- pagebreak -->
 

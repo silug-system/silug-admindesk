@@ -190,9 +190,9 @@ test('malformed preflight JSON names the client contract and explicitly unknown 
 
 test('reload restores only a validated cookie session; compatibility omits credentials and no bearer persistence is required',async()=>{
  const requests:{url:string,options:RequestInit}[]=[]
- const fetcher=(async(url:string,options:RequestInit)=>{requests.push({url,options});return Response.json(url.endsWith('/compatibility')?contract:{user:{id:'cookie-staff',email:'staff@example.test',name:'Staff'},role:'operator'})}) as typeof fetch
+ const fetcher=(async(url:string,options:RequestInit)=>{requests.push({url,options});return Response.json(url.endsWith('/compatibility')?contract:{user:{id:'cookie-staff',email:'staff@example.test',name:'Staff'},role:'viewer'})}) as typeof fetch
  const session=await createAdminClient('https://api.example.com',fetcher).restoreSession()
- assert.equal(session?.role,'operator');assert.equal(requests[0]?.options.credentials,'omit');assert.equal(requests[1]?.options.credentials,'include');assert.equal((requests[1]?.options.headers as Record<string,string>).Authorization,undefined)
+ assert.equal(session?.role,'viewer');assert.equal(requests[0]?.options.credentials,'omit');assert.equal(requests[1]?.options.credentials,'include');assert.equal((requests[1]?.options.headers as Record<string,string>).Authorization,undefined)
 })
 test('anonymous bootstrap is quiet while network failures remain recoverable errors',async()=>{
  const client=createAdminClient('https://api.example.com',(async(url:string)=>url.endsWith('/compatibility')?Response.json(contract):Response.json({}, {status:401})) as typeof fetch)
@@ -215,4 +215,11 @@ test('cookie-only sign-in needs a valid active staff session rather than a retur
  assert.equal((await client.signIn('staff@example.test','test-password')).role,'administrator')
  const invalid=createAdminClient('https://api.example.com',(async(url:string)=>Response.json(url.endsWith('/compatibility')?contract:{user:{id:'1'},role:'untrusted'})) as typeof fetch)
  await assert.rejects(invalid.restoreSession(),/invalid staff session/)
+})
+
+
+test('unsupported Operator staff sessions are rejected on cookie restore and sign-in',async()=>{
+ const client=createAdminClient('https://api.example.com',(async(url:string)=>Response.json(url.endsWith('/compatibility')?contract:url.endsWith('/sign-in/email')?{token:'unsupported-session'}:{user:{id:'1'},role:'operator'})) as typeof fetch)
+ await assert.rejects(client.restoreSession(),/invalid staff session/)
+ await assert.rejects(client.signIn('staff@example.test','fixture-password'),/invalid staff session/)
 })

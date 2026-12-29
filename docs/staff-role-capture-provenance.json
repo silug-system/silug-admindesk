@@ -1,0 +1,19 @@
+{
+  "appVersion": "0.1.0",
+  "capturedAtUtc": "2026-12-29T14:08:37.609Z",
+  "screenshot": "assets/add-staff.png",
+  "platform": "Fresh headless Chrome website",
+  "frontend": "http://127.0.0.1:3211",
+  "api": "Controlled loopback3212 responses; no backend/database/cloud connection",
+  "staffOptions": [
+    "Viewer",
+    "Admin"
+  ],
+  "selectedStoredValue": "administrator",
+  "mobileRolesChanged": false,
+  "createdStaffAccounts": 0,
+  "generatedPasswords": 0,
+  "unexpectedRequests": 0,
+  "pageErrors": 0,
+  "deployedWebsiteEvidence": false
+}

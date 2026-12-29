@@ -83,8 +83,12 @@ mobile binding. Manual production metadata is preserved. Generated mobile serial
 stay provisional until a physical serial is saved. Inventory status does not
 control hardware or prove testing or a firmware update.
 
-Administrators manage staff and mobile directories; administrators/operators
-write inventory; viewers read inventory/activity. Public sign-up is disabled.
+AdminDesk staff have only **Admin** (stored as `administrator`) and **Viewer**.
+Admin manages staff and inventory and can view mobile directories, precise GPS
+and telemetry. Viewer can read inventory/activity. The staff-role migration
+converts legacy AdminDesk Operator grants to Viewer. Mobile account and
+organization membership roles, including mobile Operator, are separate and
+unchanged; they do not grant staff access. Public sign-up is disabled.
 Initial administrator: `silugsystem@gmail.com`. Obtain its password privately;
 there are no default credentials or client-side administrator grants.
 Workspace-only backend procedures are in `silug-backend/ops/production/ADMINDESK.md`

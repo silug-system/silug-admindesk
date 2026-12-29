@@ -1,6 +1,9 @@
 export const boardStatuses = ['produced', 'tested', 'stocked', 'shipped', 'retired'] as const
 export type BoardStatus = typeof boardStatuses[number]
-export type StaffRole = 'administrator' | 'operator' | 'viewer'
+export const staffRoles = ['administrator', 'viewer'] as const
+export type StaffRole = typeof staffRoles[number]
+export const isStaffRole = (value: unknown): value is StaffRole => staffRoles.some(role => role === value)
+export const staffRoleLabel = (value: unknown): string => value === 'administrator' ? 'Admin' : value === 'viewer' ? 'Viewer' : 'Unsupported role'
 export interface StaffSession { user: { id: string; name: string; email: string }; role: StaffRole }
 export interface Board {
   moduleId: string

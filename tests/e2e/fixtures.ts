@@ -117,7 +117,7 @@ export class MockAdminApi {
       return json(detail)
     }
     if (path.startsWith('/admin/boards/') && method === 'PATCH') {
-      if (this.role === 'viewer') return json({ message: 'Forbidden' }, 403)
+      if (this.role !== 'administrator') return json({ message: 'Forbidden' }, 403)
       const board = this.boards.find(value => value.moduleId === path.split('/').at(-1))
       if (!board) return json({}, 404)
       Object.assign(board, body)
@@ -127,9 +127,9 @@ export class MockAdminApi {
     if (path === '/admin/audit') return json(this.paged([{ id: 'audit-fixture', actorEmail: testEmail, action: 'board.updated', moduleId: mobileBoardId, createdAt, details: { fields: ['notes'] } }]))
     if (['/admin/mobile-users', '/admin/organizations', '/admin/staff'].some(prefix => path.startsWith(prefix)) && this.role !== 'administrator') return json({ message: 'Administrator required' }, 403)
     if (path === '/admin/mobile-users') return json(this.paged([mobileUser]))
-    if (path.startsWith('/admin/mobile-users/')) return json({ user: mobileUser, organizations: [{ id: organization.id, name: organization.name, role: 'administrator', active: true, unitCount: 1 }] })
+    if (path.startsWith('/admin/mobile-users/')) return json({ user: mobileUser, organizations: [{ id: organization.id, name: organization.name, role: 'operator', active: true, unitCount: 1 }] })
     if (path === '/admin/organizations') return json(this.paged([organization]))
-    if (path.startsWith('/admin/organizations/')) return json({ organization, members: [{ id: mobileUser.id, name: mobileUser.name, email: mobileUser.email, role: 'administrator', active: true }], units: [{ moduleId: mobileBoardId, name: 'Workshop door' }] })
+    if (path.startsWith('/admin/organizations/')) return json({ organization, members: [{ id: mobileUser.id, name: mobileUser.name, email: mobileUser.email, role: 'operator', active: true }], units: [{ moduleId: mobileBoardId, name: 'Workshop door' }] })
     if (path === '/admin/staff' && method === 'GET') return json(this.paged(this.staff.filter(row => `${row.name} ${row.email}`.toLowerCase().includes(url.searchParams.get('search')?.toLowerCase() || ''))))
     if (path === '/admin/staff' && method === 'POST') {
       const staff = { id: 'staff-created', name: String(body?.name), email: String(body?.email), role: body?.role as StaffRole, active: true, createdAt }
