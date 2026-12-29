@@ -1,0 +1,20 @@
+{
+  "generator": "Built-in image_gen tool",
+  "generatedAt": "2026-12-29",
+  "transparentBackground": true,
+  "scope": "Original conceptual illustrations. These are not product photographs, technical diagrams or verified Silug board designs. Actual company branding is supplied separately from existing Silug assets.",
+  "assets": [
+    {
+      "file": "sign-in.png",
+      "prompt": "Use case: stylized-concept. Create an original production-quality 4:3 transparent-background illustration for the sign-in page of Silug AdminDesk, an internal board inventory and manufacturing console. An isometric cluster of three small abstract electronic controller boards with elegant visible copper traces, connector blocks and a neat inventory tray; a few subtle linked organizational tiles establish registration and traceability. Restrained premium editorial 3D illustration, crisp silhouettes, soft tactile materials, precise engineering feel. Silug palette: vermilion orange #E95123, dark navy #121C28, muted slate and warm pale highlights. Soft studio lighting, compact centered composition with generous transparent padding, suitable on a dark-first UI and also on a light theme. This is illustrative conceptual hardware, not a product photograph or technical diagram. No people, no text, no letters, no numerals, no badges, no logos, no watermark, no app screenshot, no heavy background or ground plane. Actual company branding will be placed separately by the app. Preserve real transparent alpha, no checkerboard pattern."
+    },
+    {
+      "file": "inventory-empty.png",
+      "prompt": "Use case: stylized-concept. Original 4:3 transparent-background empty-state illustration for Silug AdminDesk, a compact dark-first electronic board inventory application. One small carefully crafted isometric dark-navy inventory tray with two empty board slots, one upright abstract electronic controller board next to it, and a small warm-orange registration tag with no writing. Premium restrained editorial 3D, crisp chunky geometry and soft tactile matte materials, exact engineering feel, compact centered silhouette, soft studio light, restrained vermilion #E95123 accents, navy #121C28, muted slate and warm pale highlights. It should visually belong with a polished electronic-manufacturing console, work at 180x135 CSS pixels, and remain legible on dark or light surfaces. Keep it simple: three main objects only, no floating interface tiles. Generous true transparent padding around the scene, no big floor or background, no heavy glow. Conceptual illustrative hardware, not a product photograph. No text, letters, numerals, logo, watermark, people, stock icon, UI screenshot or checkerboard. Real company branding is placed separately in the app. Preserve actual transparent alpha."
+    },
+    {
+      "file": "directory-empty.png",
+      "prompt": "Use case: stylized-concept. Make an original transparent-background 4:3 empty-state illustration for the Users and Organizations directories in Silug AdminDesk. Three neatly arranged dark-navy organizational dossier cards on a small isometric slate platform, the central card slightly taller with a simple embossed human bust silhouette, the other two cards with small abstract department-node shapes; two restrained orange links connect the cards to suggest membership. Premium compact editorial 3D illustration, precise clean geometry, tactile matte surfaces, soft studio highlights. Match an electronic-manufacturing management app: navy #121C28, vermilion orange #E95123, muted slate and warm pale details. Three principal cards only, no scenery, no large glow or background plane, generous genuine transparent padding. Keep the silhouette legible at 180x135 CSS pixels on dark or light themes. The cards contain NO text, letters, numbers, checklists, logos or simulated personal information. No real people, portraits, photos, watermarks, UI screenshot, generic flat stock icons, or checkerboard. Actual company logos will be used separately by the app. Preserve true transparent alpha."
+    }
+  ]
+}

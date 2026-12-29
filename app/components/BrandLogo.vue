@@ -1,0 +1,2 @@
+<script setup lang="ts">defineProps<{ compact?: boolean; white?: boolean }>()</script>
+<template><img v-if="compact" class="brand-symbol" src="/brand/silug-launch-symbol.svg" width="28" height="28" alt="Silug" /><img v-else class="brand-logo" :class="{ 'brand-white': white }" :src="white ? '/brand/silug-splash-white.png' : '/brand/silug-system-banner.png'" width="118" height="47" alt="Silug System" /></template>

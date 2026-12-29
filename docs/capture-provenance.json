@@ -1,0 +1,24 @@
+{
+  "appVersion": "0.1.0",
+  "framework": "Nuxt 4.7.1",
+  "capturedAtUtc": "2026-12-28T20:55:14.282Z",
+  "platform": "Windows headless Chrome browser preview",
+  "frontend": "http://127.0.0.1:3200",
+  "backend": "http://127.0.0.1:3003",
+  "database": "Isolated local PostgreSQL acceptance fixtures; not Neon",
+  "screenshots": [
+    "assets/sign-in.png",
+    "assets/inventory.png",
+    "assets/register-board.png",
+    "assets/board-details.png",
+    "assets/mobile-users.png",
+    "assets/organization-details.png",
+    "assets/add-staff.png",
+    "assets/settings.png",
+    "assets/activity-log.png"
+  ],
+  "writes": "Sign-in/sign-out session only; inventory read can perform bounded reconciliation. Board and staff forms cancelled.",
+  "sanitization": "Test data only; Activity staff identity and detail cells masked; no generated staff password captured",
+  "nativeEvidence": false,
+  "physicalBoardEvidence": false
+}

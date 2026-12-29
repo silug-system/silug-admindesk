@@ -1,0 +1,16 @@
+node_modules/
+.nuxt/
+.output/
+dist/
+.local/
+src-tauri/target/
+src-tauri/gen/
+.env*
+!.env.example
+*.log
+*.key
+*.pem
+*.p12
+*.p8
+*.keystore
+.DS_Store

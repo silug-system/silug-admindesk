@@ -1,0 +1,1 @@
+<script setup lang="ts">defineProps<{ title: string; description: string; small?: boolean; directory?: boolean }>()</script><template><div class="empty-state" :class="{ small }"><img :src="directory ? '/illustrations/directory-empty.png' : '/illustrations/inventory-empty.png'" width="180" height="135" alt="" /><h3>{{ title }}</h3><p>{{ description }}</p><slot /></div></template>
