@@ -81,17 +81,24 @@ test('viewer navigation and inventory controls expose no administrator actions',
   expect(api.requests.some(request => ['/admin/staff', '/admin/mobile-users', '/admin/organizations'].some(path => request.path.startsWith(path)))).toBe(false)
 })
 
-test('appearance persists, the footer stays 15px, and narrow navigation does not overflow', async ({ page }) => {
+test('website appearance persists, handles blocked saves, and keeps narrow navigation usable', async ({ page, api }) => {
   await signIn(page)
+  const header = page.getByRole('banner')
+  await expect(header).toContainText('AdminDesk')
+  await expect(header.getByRole('button', { name: 'Open Settings', exact: true })).toBeVisible()
+  expect(await header.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Open Settings'])
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(footer(page)).toContainText('query OK')
   expect(await footer(page).evaluate(element => element.getBoundingClientRect().height)).toBe(15)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   const workspace = page.locator('.workspace-content')
+  await expect(workspace.getByRole('heading', { level: 2 })).toHaveText(['Appearance', 'Service observations'])
+  await expect(workspace.getByRole('checkbox')).toHaveCount(0)
   await expect(workspace.getByText('HTTPS reachability; push delivery not checked', { exact: true })).toBeVisible()
   await workspace.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('light')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('silug.admindesk.preferences.v1') || '{}'))).toEqual({ appearance: 'light' })
   await page.setViewportSize({ width: 600, height: 800 })
   await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
   await navigation(page).getByRole('button', { name: 'Activity', exact: true }).click()
@@ -106,6 +113,17 @@ test('appearance persists, the footer stays 15px, and narrow navigation does not
   await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk', exact: true })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   expect(await footer(page).evaluate(element => element.getBoundingClientRect().height)).toBe(15)
+  await page.evaluate(() => {
+    Object.defineProperty(Storage.prototype, 'setItem', { configurable: true, value() { throw new DOMException('Storage writes disabled by browser test', 'SecurityError') } })
+  })
+  const requestCount = api.requests.length
+  await header.getByRole('button', { name: 'Open Settings', exact: true }).click()
+  const preferences = page.getByRole('dialog', { name: 'Settings', exact: true })
+  await preferences.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(preferences.getByRole('status')).toContainText('Preferences could not be saved')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('silug.admindesk.preferences.v1') || '{}'))).toEqual({ appearance: 'light' })
+  expect(api.requests).toHaveLength(requestCount)
 })
 
 test('incompatible backend lists its supported versions and blocks authentication', async ({ page, api }) => {

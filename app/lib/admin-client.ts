@@ -10,7 +10,7 @@ function incompatibilityMessage(contract: unknown) {
     advertised = [...new Set(contract.supportedApiVersions as number[])].sort((a, b) => a - b)
   }
   const supported = advertised === null ? 'unknown' : advertised.length ? advertised.join(', ') : 'none advertised'
-  return `This AdminDesk version is incompatible with the backend. Required AdminDesk API version: ${ADMIN_API_VERSION}. Backend-supported AdminDesk API versions: ${supported}. Update AdminDesk or ask your administrator to deploy a compatible backend.`
+  return `This AdminDesk web app is incompatible with the backend. Required AdminDesk API version: ${ADMIN_API_VERSION}. Backend-supported AdminDesk API versions: ${supported}. Reload the website or ask your administrator to deploy compatible web app and backend versions.`
 }
 async function readContract(response: Response): Promise<unknown> { try { return await response.json() } catch { return null } }
 
@@ -34,8 +34,6 @@ export function validateApiBase(value: string): string {
 export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch) {
   const origin = validateApiBase(baseUrl)
   let token: string | null = null
-  let authorizationGeneration = 0
-  let signingOut = false
   let compatibility: Promise<void> | undefined
   let onUnauthorized: ((error?: AdminApiError) => void) | undefined
 
@@ -59,7 +57,6 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
     const error = new AdminApiError(426, incompatibilityMessage(contract))
     const wasAuthenticated = token !== null
     token = null
-    authorizationGeneration++
     compatibility = undefined
     if (wasAuthenticated) onUnauthorized?.(error)
     return error
@@ -85,7 +82,7 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
     const response = await send(path, options)
     if (!response.ok) {
       if (response.status === 426) throw incompatible(await readContract(response))
-      if (response.status === 401) { token = null; authorizationGeneration++; onUnauthorized?.() }
+      if (response.status === 401) { token = null; onUnauthorized?.() }
       const messages: Record<number, string> = {
         400: 'Check the required fields and entered values.',
         401: 'Your session has ended. Sign in again.',
@@ -103,25 +100,8 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
 
   return {
     request,
-    // The updater receives headers only within this operation, never through a token getter.
-    async withUpdateAuthorization<T>(operation: (authorization: { headers: Readonly<Record<string, string>>; isCurrent: () => boolean }) => Promise<T>): Promise<T> {
-      if (!token || signingOut) throw new AdminApiError(401, 'Sign in to check or install AdminDesk updates.')
-      const generation = authorizationGeneration
-      await request('/admin/session')
-      const authorizedToken = token
-      const isCurrent = () => !signingOut && !!authorizedToken && token === authorizedToken && generation === authorizationGeneration
-      if (!isCurrent()) throw new AdminApiError(401, 'Your session has ended. Sign in again.')
-      try {
-        return await operation({ headers: Object.freeze({ Authorization: `Bearer ${authorizedToken}`, [ADMIN_API_VERSION_HEADER]: String(ADMIN_API_VERSION) }), isCurrent })
-      } catch (error) {
-        if (isCurrent()) await request('/admin/session') // Recover structured 401/426 errors hidden by native transport errors.
-        throw error
-      }
-    },
     onUnauthorized(callback: (error?: AdminApiError) => void) { onUnauthorized = callback },
     async signIn(email: string, password: string): Promise<StaffSession> {
-      authorizationGeneration++
-      signingOut = false
       token = null
       try {
         const result = await request<{ token?: string }>('/admin/auth/sign-in/email', { method: 'POST', body: { email: email.trim().toLowerCase(), password } })
@@ -131,10 +111,8 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
       } catch (error) { token = null; throw error }
     },
     async signOut() {
-      authorizationGeneration++ // Invalidate outstanding updater work before waiting for revocation.
-      signingOut = true
       try { await request('/admin/auth/sign-out', { method: 'POST', body: {} }) }
-      finally { token = null; signingOut = false }
+      finally { token = null }
     },
   }
 }

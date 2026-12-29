@@ -3,8 +3,6 @@ node_modules/
 .output/
 dist/
 .local/
-src-tauri/target/
-src-tauri/gen/
 .env*
 !.env.example
 *.log
@@ -14,3 +12,5 @@ src-tauri/gen/
 *.p8
 *.keystore
 .DS_Store
+
+.vercel/

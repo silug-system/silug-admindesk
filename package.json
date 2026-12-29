@@ -15,19 +15,13 @@
     "typecheck": "nuxt typecheck --dotenv .env.local",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:dependencies": "node scripts/check-dependency-overrides.mjs",
-    "desktop": "node scripts/desktop.mjs dev",
-    "desktop:build": "node scripts/desktop.mjs build",
     "postinstall": "nuxt prepare",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:install": "playwright install chromium",
-    "test:native": "playwright test --config playwright.native.config.ts",
-    "test:native:types": "tsc -p tests/native/tsconfig.json"
+    "test:e2e:install": "playwright install chromium"
   },
   "dependencies": {
     "@lucide/vue": "1.96.0",
-    "@tauri-apps/api": "^2.9.1",
-    "@tauri-apps/plugin-updater": "2.14.1",
     "animejs": "5.1.0",
     "motion-v": "2.15.0",
     "nuxt": "4.7.1",
@@ -36,7 +30,6 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
-    "@tauri-apps/cli": "2.13.1",
     "@types/node": "^22.19.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",

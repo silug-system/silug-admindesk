@@ -1,312 +1,155 @@
 # Silug AdminDesk
 
-Staff desktop workspace for registering physical boards and tracking production,
-stock, dispatch and retirement. Built with **Nuxt 4, Vue 3, Tauri 2, Tailwind CSS 4,
-Vue Bits and pnpm**.
+A staff website for board inventory, mobile users, organizations, separate staff
+management and audit activity. Built with **Nuxt 4, Vue 3, Tailwind CSS 4, Vue Bits,
+anime.js and pnpm**.
 
-AdminDesk combines manual production records with an automatic inventory mirror
-of existing and future mobile registrations. Mobile-origin serials remain marked
-provisional until confirmed. Manual production details are preserved. Inventory
-never gates mobile registration: registering, editing or retiring an AdminDesk
-board does not bind, transfer, approve or control a mobile unit.
+## Vercel deployment quickstart
 
-## Development
+Intended website: **https://admindesk.silugsystem.com**. The owner deploys it;
+these instructions do not claim the website is live. The existing backend API
+remains **https://api.silugsystem.com**.
 
-Use Node **22.22.3 or newer within Node 22** and pnpm **12.25.1**. This app uses
-Node **22.24.0**, isolated from the mobile/backend toolchain. The workspace helper
-prefers this checkout's ignored `.local/toolchain/node_modules/node/bin/node.exe`
-on Windows when present. To install that private toolchain without a global change:
+1. Import private repository `silug-system/silug-admindesk` into Vercel using an
+   account with repository access. Root Directory is the repository root.
+2. Select **Nuxt.js**, **Node.js 22.x** and the pinned **pnpm 12.25.1**.
+3. Keep `vercel.json` settings: Install Command `pnpm install --frozen-lockfile`,
+   Build Command `pnpm build`, Output Directory `.output/public`.
+4. Set these production build environment variables:
 
-```powershell
-npm install --prefix .local/toolchain --no-save --package-lock=false node@22.24.0
+```text
+NUXT_PUBLIC_API_BASE_URL=https://api.silugsystem.com
+ENABLE_EXPERIMENTAL_COREPACK=1
 ```
 
-From the workspace:
+5. Add `admindesk.silugsystem.com` as the production domain and complete Vercel's
+   domain/DNS instructions. Confirm the backend trusts the exact HTTPS origin
+   `https://admindesk.silugsystem.com` for CORS and staff authentication.
+6. Deploy the reviewed website source, open the production URL, sign in, inspect
+   inventory and Settings, then sign out. No deployment is performed by this guide.
+
+The public API URL is compiled at build time; rebuild when changing it. Never
+put Neon URLs, staff passwords, auth secrets, service-account keys or private
+keys in frontend variables. Vercel hosts static website files; authentication,
+inventory, audit and the existing Neon database stay in the separate backend.
+No Vercel database is needed.
+
+Do not trust `*.vercel.app` or a wildcard credential origin. Each preview URL
+needs separate approval as an exact HTTPS backend origin. Production-domain
+approval does not approve preview deployments.
+
+See official [Vercel build settings](https://vercel.com/docs/builds/configure-a-build),
+[Node versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
+and [Nuxt static deployment](https://nuxt.com/docs/4.x/getting-started/deployment).
+The repository's explicit configuration controls this website's output.
+
+## Local development
+
+Use Node **22.22.3 or newer within Node 22** and pnpm **12.25.1**. The workspace
+supports an ignored app-local Node 22.24.0 toolchain without changing other apps.
 
 ```powershell
-./silug.ps1 install admindesk
-./silug.ps1 start admindesk
-./silug.ps1 check admindesk
-```
-
-From this checkout:
-
-```powershell
-Copy-Item .env.example .env.local # only when .env.local does not exist
 pnpm install --frozen-lockfile
+# Only if .env.local does not already exist:
+Copy-Item .env.example .env.local
 pnpm dev
 ```
 
-The browser preview is at `http://127.0.0.1:3200`. Set
-`NUXT_PUBLIC_API_BASE_URL` in the ignored `.env.local` to the **same backend API
-origin** used by the mobile app. Loopback HTTP is accepted for development;
-remote backends require HTTPS. This public URL is compiled into static builds.
-Never add a Neon connection string, staff password, auth secret, service key or
-signing file to this checkout's environment or frontend bundle.
-
-The `silug-backend` repository hosts AdminDesk's Better Auth staff identity,
-staff roles, board records and audit events. Integrated development uses the main
-API; the standalone sidecar uses a dedicated `admindesk` PostgreSQL schema,
-migration history and runtime role in the same database as Mobile. Follow the
-workspace sidecar runbook at `silug-backend/ops/production/ADMINDESK.md` for that deployment,
-or the workspace `silug-backend/README.md` (AdminDesk administration API section)
-for integrated local setup and first-account bootstrap. Provision staff before
-sign-in. The account email is `silugsystem@gmail.com`;
-the password must be supplied privately during bootstrap. There are no default
-credentials, public sign-up or client-side administrator grants.
-
-The desktop expects AdminDesk API contract version **1**, independently of its
-build version. It checks `GET /admin/compatibility` before the first API operation
-and sends `X-Silug-Admin-Api-Version: 1` on every request. Deploy a compatible
-backend before distributing this desktop. An incompatible or missing contract
-shows the update-required compatibility message before sign-in or writes. If a
-backend deployment rejects the version during a session with HTTP 426, the app
-clears its local token and returns to sign-in with that message; this does not
-revoke the server session. Network failures retain their connection error.
-See the backend's workspace schema and API compatibility guide at `silug-backend/docs/schema-compatibility.md`
-for migration checks, legacy-client policy and rollout order. API version checks
-and migration checks address different compatibility risks; neither guarantees
-all simultaneous business-data edits are safe.
-
-## Staff workflow
-
-See the [step-by-step user guide](docs/user-guide.md) for the verified workflows
-and screenshots.
-
-1. Sign in with a provisioned staff email and password.
-2. Open **Board inventory**. Search by board ID, serial number or batch; filter by
-   status and use the page controls for large inventories.
-3. Choose **Register board**. Enter the 16-character hexadecimal board ID and
-   production details. Save to create the independent inventory record.
-4. Open a board to edit its serial, hardware revision, firmware version, production
-   batch, location, notes or status. Board IDs are immutable.
-5. Administrators can browse **Mobile users** and **Organizations** as read-only
-   directories. These are separate from **AdminDesk staff**.
-6. Administrators use **AdminDesk staff** to add staff, edit roles and activate or
-   deactivate accounts. A new password is generated by the backend and displayed
-   once; copy it privately before closing. It is cleared on close or sign-out.
-   Your own access and the last active administrator are protected.
-7. Open **Activity** to inspect recorded staff and inventory changes.
-8. Open **Settings** for Dark (default), Light or System appearance and titlebar
-   button preferences. Only these nonsecret preferences are saved on this device.
-   Settings remains available if buttons are hidden: use its titlebar button or
-   Ctrl+,. Ctrl+Shift+0 restores the buttons; Alt+F4 closes the native window.
-9. Use **Sign out** in the staff card to revoke the current session.
-
-Administrators and operators register and edit boards; viewers read records.
-Roles are checked by the backend on every request. Session tokens are held only
-in memory; refresh/restart requires sign-in. If network failure prevents backend
-session revocation during sign-out, AdminDesk clears its local token and reports
-that revocation could not be confirmed.
-
-## Desktop development and builds
-
-Install stable Rust plus the Tauri platform prerequisites: Windows requires
-Visual Studio C++ build tools and WebView2. See the
-[official Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
-
-```powershell
-pnpm desktop
-# Before packaging, configure NUXT_PUBLIC_API_BASE_URL with your HTTPS API origin.
-pnpm desktop:build
-```
-
-`scripts/desktop.mjs` reads the public API origin and generates an ignored
-`.local/tauri-env.json` CSP override containing that exact origin. Packaged builds
-require HTTPS. The base Tauri configuration has no wildcard network permission;
-native filesystem and shell plugins are not installed. The window uses
-`useHttpsScheme: true` on Windows. Configure backend `ADMIN_TRUSTED_ORIGINS` to
-include the exact production desktop origins in use (`https://tauri.localhost`
-on Windows and `tauri://localhost` on Linux/macOS where applicable), plus the
-approved browser frontend origin. Local preview needs `http://127.0.0.1:3200`.
-Check this against the target platform; the
-[Tauri Webview documentation](https://v2.tauri.app/reference/javascript/api/namespacewebview/)
-describes the HTTPS scheme behavior and mixed-content restrictions.
-
-Do not call the raw Tauri CLI for releases: the wrapper keeps the bundled public
-API URL and CSP destination aligned. Signing and publication are separate release
-operations and are not configured with development credentials.
+Open `http://127.0.0.1:3200`. Preserve existing environment files. Loopback HTTP
+is accepted locally; remote API origins require HTTPS. Workspace commands are
+`./silug.ps1 install admindesk`, `./silug.ps1 start admindesk` and
+`./silug.ps1 check admindesk`.
 
 ```powershell
 pnpm typecheck
 pnpm test
-pnpm generate
-cargo check --manifest-path src-tauri/Cargo.toml
+pnpm build
 ```
 
-## Windows installation and releases
+## Data and staff access
 
-Open the [v0.1.0 release](https://github.com/silug-system/silug-admindesk/releases/tag/v0.1.0)
-with a GitHub account that has access to this private repository. Download the
-`Silug AdminDesk_0.1.0_x64-setup.exe` and the published checksums. This release is
-for 64-bit Windows and uses a **current-user** install.
+The separately deployed Silug backend owns staff authentication, inventory and
+audit in dedicated `admindesk` tables/schema and runtime permissions within the
+mobile app's Neon database. Limited mobile directory views support administrator
+pages; raw mobile credentials and sessions remain inaccessible. Tokens stay in
+memory; reloading requires sign-in.
 
-1. Close your running AdminDesk windows before installing or updating.
-2. Verify the download against the release's SHA-256 checksum.
-3. Run the setup executable and follow its installation prompts.
-4. Launch **Silug AdminDesk** from the Start menu or the shortcut selected during
-   installation, then sign in with your provisioned staff account.
+Existing and future mobile registrations mirror into inventory without gating
+mobile binding. Manual production metadata is preserved. Generated mobile serials
+stay provisional until a physical serial is saved. Inventory status does not
+control hardware or prove testing or a firmware update.
 
-The v0.1.0 installer is **unsigned**: its verified Authenticode status is
-`NotSigned`. No trusted-publisher or code-signing claim is made. Follow your
-organization's installation policy if Windows requests a trust decision.
-Use the checksum accompanying the final release artifact; an earlier build's hash does not identify the rebuilt updater-enabled installer.
-To calculate the downloaded file's hash in PowerShell:
+Administrators manage staff and mobile directories; administrators/operators
+write inventory; viewers read inventory/activity. Public sign-up is disabled.
+Initial administrator: `silugsystem@gmail.com`. Obtain its password privately;
+there are no default credentials or client-side administrator grants.
+Workspace-only backend procedures are in `silug-backend/ops/production/ADMINDESK.md`
+and `silug-backend/README.md`, outside this repository.
 
-```powershell
-Get-FileHash -LiteralPath '.\Silug AdminDesk_0.1.0_x64-setup.exe' -Algorithm SHA256
-```
+The website requires **AdminDesk API version 1**, checks `GET /admin/compatibility`
+and sends `X-Silug-Admin-Api-Version: 1`. Mismatch messages show required and
+server-advertised versions, or unknown/none advertised. These are contract numbers,
+not website release versions. HTTP 426 clears local authentication and returns
+to sign-in; it does not revoke the server session.
 
-Staff credentials are independent of GitHub access. The installer does not
-provision accounts or contain a password. Production API settings are compiled
-into the release; do not put a database URL in the desktop app. Signed updates
-are available through the explicit authenticated workflow below. The private
-GitHub installer remains the fallback for first installation or sign-in/API
-compatibility problems. Installer tests use an
-isolated scratch destination and do not automatically overwrite an existing
-user installation.
+## Staff workflows
 
-## Authenticated desktop updates
+Use the [website user guide](docs/user-guide.md). Sign in, search/filter inventory,
+register or inspect boards, browse mobile directories, manage separate staff,
+review Activity and open Settings. Dark is the default; Light/System preferences
+are saved in this browser when storage is permitted. A storage warning leaves
+current choices active. Motion follows the OS reduced-motion preference.
 
-In the Windows desktop app, sign in, open **Settings → AdminDesk updates** and
-select **Check for updates**. A newer release exposes **Download update** with
-progress. Once its Silug updater signature is verified, **Install update…** opens
-a confirmation. Finish unsaved work, then choose **Install and restart** or
-**Cancel**. Installation closes the app; sign in again after restart.
-
-Nothing checks, downloads or installs in the background. **Cancel** closes the
-installation confirmation; it is not a download-cancel control. If a session
-expires, sign in again and start a new check. Failed downloads or signature
-verification do not produce a verified ready-to-install state. The latest-release
-message means the feed offered no newer release for the installed version.
-Before sign-in and in browser preview, in-app update actions are disabled.
-
-The backend serves a read-only signed artifact feed after existing AdminDesk
-staff authentication. Its bearer is held only in memory and never saved to a
-manifest or installer. This design needs no GitHub personal access token on the
-desktop or backend. Manual downloads from the private GitHub release still need
-repository access. Ed25519 updater signatures verify update artifacts; Windows
-Authenticode publisher signing is separate. The Windows installer remains
-`NotSigned`, so a verified updater signature does not establish Windows publisher
-trust. Only the public updater verification key is bundled; private signing
-material stays outside source and release assets.
-
-## Automated native window tests
-
-`pnpm test:native` is a Windows-only check of an actual Tauri executable. It needs
-WebView2, PowerShell 7 (`pwsh.exe`), the project Node/pnpm dependencies and a built Windows release executable.
-For native control testing, `pnpm desktop:build --no-bundle` builds the executable
-without creating an installer and requires no updater private key. Signed release
-packaging uses `pnpm desktop:build --bundles nsis` with authorized updater signing
-material supplied privately outside source. Do not regenerate the production
-key for ordinary tests. An existing reviewed release executable can also be
-tested without its private signing key. An explicit test
-executable can be selected with `ADMINDESK_NATIVE_EXE`.
-
-The native runner launches a fresh process it owns, with a separate WebView2
-profile under ignored `.local/native-tests/`. Playwright drives that process's
-WebView2 through a dedicated local CDP endpoint; Win32 assertions check operating
-system window state. It does not attach to an existing AdminDesk window or use
-your saved profile. Results, reports and sanitized evidence remain under
-`.local/native-tests/`. The suite drives real minimize/maximize/restore/close
-buttons and checks Win32 state, all three Settings visibility toggles, recovery
-shortcuts and preference persistence across an owned restart. It verifies the
-isolated profile and cleans up its process, debug endpoint and profile.
-Use `pnpm test:native:types` for the dedicated test TypeScript check.
-
-This is separate from the mocked browser suite below. It requires no production
-login or database fixture. Native evidence describes window controls and local
-preferences; it does not establish real backend authorization, persistence,
-cloud service health or physical-board behavior. Do not run concurrent native
-sessions against the same test profile or executable while rebuilding it.
+The persistent 15px footer reports cached server observations. Neon measures a
+query; AWS IoT/Firebase FCM measure reachability, not credential validity or delivery.
+Checks pause while hidden/unfocused; stale results remain explicit. Failed
+requests never substitute demo records.
 
 ## Automated browser tests
-
-Use the pinned Node/pnpm toolchain above. Install the project's Chromium browser
-once, then run the deterministic Playwright suite:
 
 ```powershell
 pnpm test:e2e:install
 pnpm test:e2e
 ```
 
-The suite starts its own loopback frontend on port **3211**. API requests use
-mocked responses at port **3212**; there is no API listener or database at that
-address. It does not use production credentials, staff accounts or records.
-The isolated generated build, test results and HTML report stay under ignored
-`.local/playwright/`. Keep port 3211 free; the test runner owns its server.
+The suite owns frontend port **3211** and intercepts mock API **3212** without
+starting a database or API listener. Unexpected remote requests are blocked.
+Artifacts remain under ignored `.local/playwright/`. Keep 3211 free. Installed
+Chrome is optional with `$env:ADMINDESK_PLAYWRIGHT_CHANNEL='chrome'`.
+`./silug.ps1 check admindesk -Full` combines type, unit and browser checks.
 
-To use an existing installed Chrome instead of downloaded Chromium, set
-`$env:ADMINDESK_PLAYWRIGHT_CHANNEL='chrome'` before `pnpm test:e2e`.
-From the workspace root, `./silug.ps1 check admindesk -Full` runs type checks,
-unit tests and this browser suite; install a supported browser first.
+Real Vue screens run against controlled fixtures: sign-in/errors, compatibility,
+inventory, directories, staff, Settings/storage failure, service observations and
+reduced motion. These are UI tests, not real backend authorization, persistence,
+cloud health or physical-board proof. No production credentials or hosted CI
+execution are required.
 
-These tests exercise the real Vue interface with controlled API fixtures,
-including authentication/error presentation, compatibility messages, inventory,
-directories, staff, settings, service observations and reduced motion. They do
-not verify real backend authorization, persistence, cloud services, native window
-controls or physical boards. Those require separate acceptance evidence. Local
-execution does not require a hosted CI run or GitHub billing changes.
+## Dependency maintenance
 
-### Unit and dependency checks
+Scoped overrides update `readdir-glob>minimatch` to 11.0.10 and
+`@mapbox/node-pre-gyp>tar` to 8.2.3. The exact parent `@mapbox/node-pre-gyp@2.0.3`
+has a checked-in compatibility patch for tar 8's asynchronous API. Extraction and
+disk writes complete before callbacks; inputs close on success/failure and
+standard file URLs decode correctly. Tar security defaults remain enabled.
 
-Client tests cover allowed API origins, in-memory bearer lifecycle, staff-role
-denials and expired-session handling. Backend tests cover authorization and
-persistence. An API outage is shown as an error with retry; data is never replaced
-by demo records. Real-board hardware behavior is outside this inventory app.
+Run `pnpm test:dependencies` after dependency changes. Eight checks exercise real
+parent APIs with local/HTTP fixtures, corrupt archives, read/write errors and the
+glob override. Also run `pnpm audit` and `pnpm install --frozen-lockfile`.
+The exact `minimumReleaseAgeExclude: tar@8.2.3` permits the official security
+release with lockfile integrity; the global age policy is unchanged. No audit
+rules are suppressed. Remove the patch after upstream compatibility is verified.
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for provenance/licenses.
 
-The pnpm manifest scopes security updates to `readdir-glob>minimatch` 11.0.10 and
-`@mapbox/node-pre-gyp>tar` 8.2.3. The exact `@mapbox/node-pre-gyp@2.0.3` parent
-has a checked-in pnpm patch adapting its archive calls to tar 8's asynchronous
-API. It waits for extraction and disk writes before completing the parent
-callback, closes input streams on success and failure, and decodes standard
-`file://` URLs correctly on Windows and POSIX. Tar's security defaults are retained.
+## Brand assets and guide export
 
-Run `pnpm test:dependencies` after updating these dependencies. Its eight checks
-exercise the real parent package/local install/HTTP install APIs, corrupt archives,
-input-read errors, package-write errors and the glob override using trusted local
-fixtures. Run `pnpm audit` and `pnpm install --frozen-lockfile` too. No audit rules
-are suppressed. The narrowly pinned `minimumReleaseAgeExclude: tar@8.2.3` permits
-the current official security release, with integrity fixed in the lockfile;
-the global release-age policy is unchanged.
+Real Silug assets are in `public/brand/`. Conceptual illustrations and prompts
+are in `public/illustrations/`; they are not app screenshots. Vue Bits CountUp
+attribution and licenses are retained in the third-party notices.
 
-Monitor the [upstream parent](https://github.com/mapbox/node-pre-gyp) and remove
-the patch/override once it supports patched tar directly, after rerunning these
-checks. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for provenance and license.
-The shipped app is `.output/public`; no Nitro server is shipped in the desktop bundle.
-
-## UI and third-party sources
-
-The interface defaults to dark throughout, with a light/system option, semantic
-color tokens, compact tables and a persistent 15px service observation footer.
-Only active, visible, focused sessions poll cached service checks (at least 60
-seconds apart). AWS IoT and Firebase FCM indicators describe reachability, not
-credential validity or message delivery. Stale/unavailable checks remain explicit.
-Custom titlebar controls call Tauri's real window APIs with narrowly scoped
-capabilities; native controls are omitted from a browser preview.
-
-Genuine company branding is copied from `silug-system/assets/images/` into
-`public/brand/`: full-color banner, white splash variant, launch symbol and app
-icon. Native PNG/ICO assets reuse `silug-devtool/src-tauri/icons/`. These are
-company product assets; no independent open-source brand license is asserted.
-Generated illustrations live in `public/illustrations/`; their separate
-`provenance.json` records the image-generation prompts and source. They are
-conceptual artwork, never screenshots of the app. The actual Vue Bits CountUp component is vendored
-with attribution and its full license in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-The app has no external fonts, image trackers or analytics services.
-
-## User-guide export
-
-The editable staff guide and genuine screenshot provenance are in `docs/`.
-From the workspace root, run `python silug-admindesk/docs/export-user-guide.py`
-with ReportLab installed. The default PDF output is the workspace's ignored
-`output/pdf/admindesk-user-guide.pdf`; the existing isolated toolchain uses
-`PYTHONPATH=tmp/pdf-tools` and Windows Arial fonts. Render with Poppler and inspect
-changed pages before distribution. PDF links default to the portable v0.1.0
-GitHub source; `--link-base` can select the published documentation base for a
-later release. Do not publish PDFs containing workstation `file:` links.
-
-Backend migration, role and bootstrap instructions referenced above belong to
-the separate workspace backend checkout; they are not included in this app's
-release. Obtain them through the authorized workspace rather than assuming an
-unpublished backend runbook is available from this repository.
+Editable guide, genuine sanitized browser figures and capture provenance live
+under `docs/`. From the workspace root run
+`python silug-admindesk/docs/export-user-guide.py` with ReportLab and Windows Arial
+available. Output: ignored `output/pdf/admindesk-user-guide.pdf`. Isolated tooling
+uses `PYTHONPATH=tmp/pdf-tools`. Render through Poppler and inspect before release.
+PDF links default to GitHub website source on `main`; `--link-base` selects
+another published source base. Do not distribute workstation file links.

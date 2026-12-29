@@ -3,15 +3,18 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   ...(process.env.ADMINDESK_E2E === '1' ? {
     buildDir: '.local/playwright/nuxt',
-    nitro: { output: { dir: '.local/playwright/output' } },
   } : {}),
+  nitro: {
+    preset: 'static',
+    ...(process.env.ADMINDESK_E2E === '1' ? { output: { dir: '.local/playwright/output' } } : {}),
+  },
   compatibilityDate: '2026-12-28',
   ssr: false,
   devtools: { enabled: false },
   telemetry: false,
   css: ['~/assets/main.css'],
   vite: { plugins: [tailwindcss()] },
-  runtimeConfig: { public: { apiBaseUrl: 'http://127.0.0.1:3000' } },
+  runtimeConfig: { public: { apiBaseUrl: 'https://api.silugsystem.com' } },
   app: {
     head: {
       title: 'AdminDesk · Silug',

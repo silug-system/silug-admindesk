@@ -81,9 +81,7 @@ def export(source, output, fonts, link_base):
                 'board-details.png': 400,
                 'add-staff.png': 250,
                 'settings.png': 285,
-                'native-settings.png': 300,
-                'updater-ready.png': 130,
-                'backend-compatibility.png': 370,
+                'backend-compatibility.png': 160,
             }.get(asset.name, 300)
             scale = min(499 / image.imageWidth, max_height / image.imageHeight, 1)
             image.drawWidth = image.imageWidth * scale
@@ -131,6 +129,6 @@ if __name__ == '__main__':
     parser.add_argument('--source', type=Path, default=directory / 'user-guide.md')
     parser.add_argument('--output', type=Path, default=directory.parents[1] / 'output/pdf/admindesk-user-guide.pdf')
     parser.add_argument('--font-dir', type=Path, default=Path('C:/Windows/Fonts'))
-    parser.add_argument('--link-base', default='https://github.com/silug-system/silug-admindesk/blob/v0.1.0/docs/')
+    parser.add_argument('--link-base', default='https://github.com/silug-system/silug-admindesk/blob/main/docs/')
     args = parser.parse_args()
     export(args.source.resolve(), args.output.resolve(), args.font_dir.resolve(), args.link_base)

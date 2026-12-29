@@ -84,8 +84,8 @@ for (const [name, response] of [
       requests.push(url)
       return response()
     }) as typeof fetch)
-    await assert.rejects(client.signIn('staff@example.com', 'password'), /Update AdminDesk/)
-    await assert.rejects(client.request('/admin/boards', { method: 'POST', body: {} }), /Update AdminDesk/)
+    await assert.rejects(client.signIn('staff@example.com', 'password'), /Reload the website/)
+    await assert.rejects(client.request('/admin/boards', { method: 'POST', body: {} }), /Reload the website/)
     assert.ok(requests.every(url => url.endsWith('/compatibility')))
   })
 }
@@ -129,10 +129,10 @@ test('a deployment rejecting the negotiated version clears the token and blocks 
   client.onUnauthorized(error => { invalidated = error })
   await client.signIn('staff@example.com', 'password')
   upgraded = true
-  await assert.rejects(client.request('/admin/boards', { method: 'POST', body: {} }), /Update AdminDesk/)
-  assert.match(invalidated?.message || '', /Update AdminDesk/)
+  await assert.rejects(client.request('/admin/boards', { method: 'POST', body: {} }), /Reload the website/)
+  assert.match(invalidated?.message || '', /Reload the website/)
   const count = requests.length
-  await assert.rejects(client.request('/admin/boards', { method: 'POST', body: {} }), /Update AdminDesk/)
+  await assert.rejects(client.request('/admin/boards', { method: 'POST', body: {} }), /Reload the website/)
   assert.equal(requests.length, count + 1)
   assert.ok(requests.at(-1)?.url.endsWith('/compatibility'))
   assert.equal((requests.at(-1)?.options.headers as Record<string, string>).Authorization, undefined)
@@ -185,39 +185,4 @@ test('unreadable mid-session 426 response explicitly reports backend versions un
 test('malformed preflight JSON names the client contract and explicitly unknown backend versions',async()=>{
  const client=createAdminClient('https://api.example.com',(async()=>new Response('not-json')) as typeof fetch)
  await assert.rejects(client.request('/admin/boards'),(error:Error)=>{assert.match(error.message,/Required AdminDesk API version: 1\./);assert.match(error.message,/Backend-supported AdminDesk API versions: unknown\./);return true})
-})
-
-
-test('updater authorization is scoped, verifies staff, and invalidates immediately when sign-out starts', async () => {
-  let finishSignOut!: () => void
-  const client = createAdminClient('https://api.example.com', (async (url: string) => {
-    if (url.endsWith('/compatibility')) return Response.json(contract)
-    if (url.endsWith('/sign-in/email')) return Response.json({ token: 'memory-token' })
-    if (url.endsWith('/sign-out')) { await new Promise<void>(resolve => { finishSignOut = resolve }); return Response.json({}) }
-    return Response.json({ user: { id: '1' }, role: 'viewer' })
-  }) as typeof fetch)
-  await assert.rejects(client.withUpdateAuthorization(async () => {}), /Sign in/)
-  await client.signIn('staff@example.com', 'password')
-  let current!: () => boolean
-  await client.withUpdateAuthorization(async authorization => { current = authorization.isCurrent; assert.equal(authorization.headers.Authorization, 'Bearer memory-token'); assert.equal(authorization.headers[ADMIN_API_VERSION_HEADER], '1') })
-  assert.equal(current(), true)
-  const signingOut = client.signOut()
-  assert.equal(current(), false)
-  await assert.rejects(client.withUpdateAuthorization(async () => {}), /Sign in/)
-  await new Promise(resolve => setImmediate(resolve)); finishSignOut(); await signingOut
-})
-
-for (const status of [401, 426]) test(`native updater failure recovers structured ${status} response and clears authentication`, async () => {
-  let failed = false, cleared = false
-  const client = createAdminClient('https://api.example.com', (async (url: string) => {
-    if (url.endsWith('/compatibility')) return Response.json(contract)
-    if (url.endsWith('/sign-in/email')) return Response.json({ token: 'memory-token' })
-    if (failed) return Response.json({ supportedApiVersions: [2] }, { status })
-    return Response.json({ user: { id: '1' }, role: 'viewer' })
-  }) as typeof fetch)
-  client.onUnauthorized(() => { cleared = true })
-  await client.signIn('staff@example.com', 'password')
-  await assert.rejects(client.withUpdateAuthorization(async () => { failed = true; throw new Error('native transport error') }), status === 426 ? /Backend-supported AdminDesk API versions: 2/ : /session has ended/)
-  assert.equal(cleared, true)
-  await assert.rejects(client.withUpdateAuthorization(async () => {}), /Sign in/)
 })
