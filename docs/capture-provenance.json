@@ -1,15 +1,17 @@
 {
   "appVersion": "0.1.0",
   "framework": "Nuxt 4.7.1",
-  "capturedAtUtc": "2026-12-29T13:13:28.978Z",
+  "capturedAtUtc": "2026-12-29T13:49:21.385Z",
   "platform": "Fresh headless Chrome website",
   "frontend": "http://127.0.0.1:3211",
   "api": "Controlled Playwright responses at loopback 3212; no API listener, database or cloud requests",
   "screenshots": [
     "assets/sign-in.png",
+    "assets/settings-signed-out.png",
     "assets/inventory.png",
     "assets/register-board.png",
     "assets/board-details.png",
+    "assets/board-operational.png",
     "assets/mobile-users.png",
     "assets/organization-details.png",
     "assets/add-staff.png",

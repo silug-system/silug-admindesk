@@ -71,8 +71,12 @@ pnpm build
 The separately deployed Silug backend owns staff authentication, inventory and
 audit in dedicated `admindesk` tables/schema and runtime permissions within the
 mobile app's Neon database. Limited mobile directory views support administrator
-pages; raw mobile credentials and sessions remain inaccessible. Tokens stay in
-memory; reloading requires sign-in.
+pages; raw mobile credentials and sessions remain inaccessible. Staff access uses
+an API-host-only Secure, HttpOnly session cookie. Requests include credentials;
+reload restores an unexpired server session without storing a bearer in localStorage.
+Successful sign-out revokes the session; a failed sign-out must be retried before
+leaving a shared browser. Cookie-authenticated CORS requires the exact approved
+website origin and credentials support, never a wildcard.
 
 Existing and future mobile registrations mirror into inventory without gating
 mobile binding. Manual production metadata is preserved. Generated mobile serials
@@ -99,6 +103,15 @@ register or inspect boards, browse mobile directories, manage separate staff,
 review Activity and open Settings. Dark is the default; Light/System preferences
 are saved in this browser when storage is permitted. A storage warning leaves
 current choices active. Motion follows the OS reduced-motion preference.
+
+Settings is a full `/settings` page, including signed-out appearance controls.
+Board rows open `/boards/<id>` with an inline inventory metadata editor.
+Administrators additionally see mobile associations, a merged stored operational
+snapshot and stored GPS. Map loading requires explicit **Show map**, shares only
+coordinates with OpenStreetMap, and needs no map key or paid service. Report time
+is not GPS fix time; recent merged reports do not establish live/per-field freshness.
+Null, no-fix, invalid, stale and access-restricted states remain explicit. History
+and signal strength are not stored. Inventory location is separate staff metadata.
 
 The persistent 15px footer reports cached server observations. Neon measures a
 query; AWS IoT/Firebase FCM measure reachability, not credential validity or delivery.

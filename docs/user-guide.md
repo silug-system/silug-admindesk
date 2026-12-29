@@ -5,8 +5,9 @@ Website user guide | App version 0.1.0 | 29 December 2026
 AdminDesk brings board inventory, mobile directories and staff administration
 into one browser workspace. Mobile users and AdminDesk staff are separate accounts.
 
-Contents: 1. Sign in; 2. Find boards; 3. Register/update boards; 4. Mobile directories;
-5. Staff management; 6. Settings/services; 7. Activity/sessions; 8. Compatibility/help.
+Contents: 1. Sign in; 2. Find boards; 3. Register/update boards;
+4. Stored operations/location; 5. Mobile directories; 6. Staff management;
+7. Settings/services; 8. Activity/sessions; 9. Compatibility/help.
 
 ## 1. Sign in and navigate
 
@@ -19,6 +20,10 @@ not establish that deployment is live. A mobile account alone does not grant acc
 2. Enter **Email address** and **Password**, then select **Sign in**.
 3. Successful access opens **Board inventory**. Use the sidebar to change pages.
    On a narrow screen, select **Open navigation** first.
+
+On reload, **Checking your session…** restores an unexpired session before opening
+protected pages. A session-check outage shows **Session unavailable** and **Try again**.
+Expiry or revoked access requires sign-in. The sign-in form is sized for browser use.
 
 Administrators have **Board inventory**, **Mobile users**, **Organizations**,
 **AdminDesk staff**, **Activity** and **Settings**. Operators can write inventory;
@@ -66,19 +71,51 @@ Prerequisites: administrator/operator access and the physical board identifier.
    **Retired**. New manual records default to Produced.
 5. Select **Register board**, or **Cancel** without saving.
 
-To update, open a board, edit **Board details**, then **Save changes**. Replace a
+Opening a board navigates to its full page at `/boards/<board ID>`. Under
+**Inventory record**, edit the metadata, then select **Save changes**. Replace a
 mobile-generated **provisional** serial with the verified physical serial and save
 to confirm it. Saving other fields with that serial unchanged keeps it provisional.
 
-![Actual board-details form. The provisional serial helper explains physical confirmation.](assets/board-details.png)
+![Actual full-page board record and inline metadata editor with controlled test data.](assets/board-details.png)
 
 Inventory registration does not bind or control hardware. Retired does not delete
 or disable a board. Selecting Tested or entering firmware does not test or update
 hardware. Viewers cannot save; the website has no record deletion action.
+**Inventory location** is staff-entered metadata, separate from reported GPS.
+Use **Back to inventory** to return; reloading a board URL restores a valid session.
+Refresh rebases an unchanged form. If a refreshed record differs while you have an
+unsaved draft, review the warning and choose **Load refreshed record** to replace
+the draft before saving; the website does not silently discard it.
 
 <!-- pagebreak -->
 
-## 4. Browse mobile users and organizations
+## 4. Inspect stored operations and location
+
+Administrator access is required for mobile associations, precise GPS and telemetry.
+Operators/viewers see inventory metadata and an explicit access restriction instead.
+
+1. Open a board and inspect **Registration**, **Operational snapshot** and
+   **Last reported location**. Select **Refresh** for the latest stored response.
+2. Read **Last merged report** and its recent/stale label. This is a merged database
+   snapshot, not a live stream. Recent reporting does not prove each field is current
+   or the board is online. Battery is in millivolts; status/alarm values are raw codes.
+3. Inspect location state, coordinates, altitude, satellites and quality/fix codes.
+   The snapshot report time is **not the GPS fix time**; coordinates may be stale.
+4. Select **Show map** only when you want to display valid stored coordinates.
+   It shares those coordinates with OpenStreetMap, without module/account identifiers.
+   No map account, API key or paid mapping service is required. No browser GPS is requested.
+
+![Actual administrator operational panels. Coordinates are synthetic fixtures; the map has not been loaded.](assets/board-operational.png)
+
+**Not reported** means no stored report/value is available, not a zero measurement.
+**No fix** or invalid coordinates do not produce a map. Zero latitude/longitude can
+be valid coordinates and are not automatically treated as missing. Unknown values
+remain Not reported or a dash. History, signal strength and individual GPS/battery
+timestamps are not stored; no historical track or real-time hardware verification is implied.
+
+<!-- pagebreak -->
+
+## 5. Browse mobile users and organizations
 
 Administrator access is required. These directories are read-only; they do not
 grant staff access, change mobile permissions or transfer ownership.
@@ -97,7 +134,7 @@ grant staff access, change mobile permissions or transfer ownership.
 
 <!-- pagebreak -->
 
-## 5. Manage AdminDesk staff
+## 6. Manage AdminDesk staff
 
 Administrator access is required. Staff and mobile accounts remain separate,
 including when their email addresses match.
@@ -121,10 +158,11 @@ protected. Deactivation does not delete the account or alter mobile access.
 
 <!-- pagebreak -->
 
-## 6. Configure appearance and inspect services
+## 7. Configure appearance and inspect services
 
 1. Open **Settings** in the sidebar or select **Open Settings** in the website header.
-   Header Settings is available before sign-in too.
+   It opens the full `/settings` page, available before sign-in too. Signed-out
+   users can select **Back to sign in**; service checks require authentication.
 2. Select **Theme**: **Dark**, **Light** or **System**. System follows the OS appearance.
 3. Choices apply immediately and save in this browser when storage is permitted.
    If storage is unavailable, a warning appears and the current choice remains active.
@@ -133,6 +171,8 @@ Subtle sign-in, page and message transitions follow the OS reduced-motion prefer
 automatically. There is no separate motion switch in Settings.
 
 ![Actual website Settings: Appearance and Service observations, using controlled service responses.](assets/settings.png)
+
+![Signed-out full Settings page with Back to sign in. Appearance remains available; service observations require sign-in.](assets/settings-signed-out.png)
 
 The 15-pixel footer persists across pages. Hover labels for scope or read
 **Service observations** in Settings. Neon measures a database query. AWS IoT and
@@ -143,7 +183,7 @@ are not healthy results. Before sign-in, services are not assumed healthy.
 
 <!-- pagebreak -->
 
-## 7. Review activity and sign out
+## 8. Review activity and sign out
 
 1. Open **Activity**. Inspect **Event**, **Staff member**, **Board ID** and **When**.
 2. Expand **View details** where available.
@@ -158,14 +198,17 @@ Use inventory source markers to understand automatic imports.
 Times use the workstation's local timezone. Check its clock when comparing systems.
 
 Select **Sign out**, the exit icon in the sidebar staff card. The website requests
-backend revocation and clears its in-memory token. If revocation cannot be confirmed,
-it reports that result; browser access is still cleared. Reloading also requires
-sign-in, but reloading alone does not revoke the server session. Sessions have an
-eight-hour expiry window that can renew during use. Revocation/expiry returns to sign-in.
+backend revocation and clears the current screen. A Secure, HttpOnly API cookie
+allows valid sessions to restore after reload; no bearer is saved in browser storage.
+Sessions have an eight-hour expiry window that can renew during use. Successful
+sign-out prevents restoration. If revocation cannot be confirmed, the server session
+may remain active and reload may restore it. Reconnect, reload to restore any valid
+session, then sign out again before leaving a shared browser. Expiry or revoked
+access returns to sign-in.
 
 <!-- pagebreak -->
 
-## 8. Compatibility, help and evidence
+## 9. Compatibility, help and evidence
 
 The website requires **AdminDesk API version 1**, distinct from the website version.
 If compatibility fails, read **Required AdminDesk API version** and

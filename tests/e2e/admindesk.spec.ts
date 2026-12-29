@@ -1,10 +1,10 @@
-import { test, expect, enterCredentials, signIn, mobileBoardId, oneTimePassword } from './fixtures'
+import { test, expect, enterCredentials, signIn, mobileBoardId, oneTimePassword, appOrigin, apiOrigin } from './fixtures'
 import type { Page } from '@playwright/test'
 
 const navigation = (page: Page) => page.getByRole('navigation', { name: 'Workspace', exact: true })
 const footer = (page: Page) => page.getByRole('contentinfo', { name: 'Service observations' })
 
-test('inventory filters omit empty status and editing notes preserves a provisional serial', async ({ page, api }) => {
+test('inventory filters and refreshed metadata preserve provisional serials and unsaved drafts', async ({ page, api }) => {
   await signIn(page)
   await expect(page.getByRole('button', { name: `Open board ${mobileBoardId}`, exact: true })).toBeVisible()
   const initial = api.requests.find(request => request.path === '/admin/boards')
@@ -15,16 +15,53 @@ test('inventory filters omit empty status and editing notes preserves a provisio
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(page.getByRole('button', { name: `Open board ${mobileBoardId}`, exact: true })).toBeVisible()
   expect(api.requests.filter(request => request.path === '/admin/boards').at(-1)?.query.has('status')).toBe(false)
+  await page.getByLabel('Search boards', { exact: true }).fill(mobileBoardId)
+  await expect.poll(() => api.requests.filter(request => request.path === '/admin/boards').at(-1)?.query.get('search')).toBe(mobileBoardId)
   await page.getByRole('button', { name: `Open board ${mobileBoardId}`, exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Board details', exact: true })
-  await dialog.getByLabel('Notes', { exact: true }).fill('Inspected in the browser fixture')
+  await expect(page).toHaveURL(new RegExp(`/boards/${mobileBoardId}$`))
+  const dialog = page.locator('.board-page-grid')
+  const notes = dialog.getByLabel('Notes', { exact: true })
+  await expect(notes).toHaveValue('')
+  api.boards[0]!.notes = 'Updated externally while the editor was pristine'
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await expect(notes).toHaveValue('Updated externally while the editor was pristine')
+  await notes.fill('My unsaved draft')
+  api.boards[0]!.notes = 'A newer external record'
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await expect(dialog.getByRole('status')).toContainText('Newer board data arrived')
+  await expect(notes).toHaveValue('My unsaved draft')
+  await expect(dialog.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled()
+  const patchesBefore = api.requests.filter(request => request.method === 'PATCH').length
+  await notes.evaluate(async element => {
+    element.closest('form')!.requestSubmit()
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  })
+  expect(api.requests.filter(request => request.method === 'PATCH')).toHaveLength(patchesBefore)
+  await dialog.getByRole('button', { name: 'Load refreshed record', exact: true }).click()
+  await expect(notes).toHaveValue('A newer external record')
+  await expect(dialog.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled()
+  await notes.fill('Inspected in the browser fixture')
+  await page.route(`${apiOrigin}/admin/boards/${mobileBoardId}`, async route => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    const body = route.request().postDataJSON() as Record<string, unknown>
+    api.requests.push({ method: 'PATCH', path: `/admin/boards/${mobileBoardId}`, query: new URLSearchParams(), headers: await route.request().allHeaders(), body })
+    Object.assign(api.boards[0]!, body, { notes: 'Server-normalized saved notes' })
+    await route.fulfill({ headers: { 'access-control-allow-origin': appOrigin, 'access-control-allow-credentials': 'true' }, json: api.boards[0] })
+  })
   await dialog.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await expect(dialog).not.toBeVisible()
+  await expect(notes).toHaveValue('Server-normalized saved notes')
+  await expect(dialog.getByRole('button', { name: 'Load refreshed record', exact: true })).toHaveCount(0)
   const patch = api.requests.find(request => request.method === 'PATCH' && request.path === `/admin/boards/${mobileBoardId}`)
   expect(patch?.body?.notes).toBe('Inspected in the browser fixture')
   for (const key of ['serialNumber', 'serialProvisional', 'source', 'registeredInMobile', 'mobileRegisteredAt', 'mobileName']) expect(patch?.body).not.toHaveProperty(key)
   expect(api.boards[0]?.serialProvisional).toBe(true)
-  await expect(page.getByRole('status').filter({ hasText: 'Board details saved.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to inventory', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByLabel('Search boards', { exact: true })).toHaveValue(mobileBoardId)
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: mobileBoardId, exact: true })).toBeVisible()
+  await page.goForward()
+  await expect(page.getByLabel('Search boards', { exact: true })).toHaveValue(mobileBoardId)
   expect(api.requests.every(request => request.headers['x-silug-admin-api-version'] === '1')).toBe(true)
 })
 
@@ -64,6 +101,9 @@ test('mobile directories and staff password lifecycle remain separate from inven
   expect(storage).not.toContain(oneTimePassword)
   expect(storage).not.toContain('fixture-session-token')
   expect(api.authenticated).toBe(false)
+  expect((await page.context().cookies()).some(cookie => cookie.name === 'silug_fixture_session')).toBe(false)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk', exact: true })).toBeVisible()
 })
 
 test('viewer navigation and inventory controls expose no administrator actions', async ({ page, api }) => {
@@ -72,10 +112,12 @@ test('viewer navigation and inventory controls expose no administrator actions',
   await expect(page.getByRole('button', { name: 'Register board', exact: true })).toHaveCount(0)
   for (const name of ['Mobile users', 'Organizations', 'AdminDesk staff']) await expect(navigation(page).getByRole('button', { name, exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: `Open board ${mobileBoardId}`, exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'View board', exact: true })
+  const dialog = page.locator('.board-page-grid')
   await expect(dialog.getByLabel('Notes', { exact: true })).toBeDisabled()
   await expect(dialog.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog.getByText('Administrator access is required', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show map', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back to inventory', exact: true }).click()
   await navigation(page).getByRole('button', { name: 'Activity', exact: true }).click()
   await expect(page.getByText('board updated', { exact: true })).toBeVisible()
   expect(api.requests.some(request => ['/admin/staff', '/admin/mobile-users', '/admin/organizations'].some(path => request.path.startsWith(path)))).toBe(false)
@@ -110,37 +152,36 @@ test('website appearance persists, handles blocked saves, and keeps narrow navig
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect(await footer(page).evaluate(element => element.getBoundingClientRect().height)).toBe(15)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   expect(await footer(page).evaluate(element => element.getBoundingClientRect().height)).toBe(15)
   await page.evaluate(() => {
     Object.defineProperty(Storage.prototype, 'setItem', { configurable: true, value() { throw new DOMException('Storage writes disabled by browser test', 'SecurityError') } })
   })
-  const requestCount = api.requests.length
+  const signInCount = api.requests.filter(request => request.path === '/admin/auth/sign-in/email').length
   await header.getByRole('button', { name: 'Open Settings', exact: true }).click()
-  const preferences = page.getByRole('dialog', { name: 'Settings', exact: true })
+  await expect(page).toHaveURL(/\/settings$/)
+  const preferences = page.locator('.workspace-content')
   await preferences.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(preferences.getByRole('status')).toContainText('Preferences could not be saved')
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('silug.admindesk.preferences.v1') || '{}'))).toEqual({ appearance: 'light' })
-  expect(api.requests).toHaveLength(requestCount)
+  expect(api.requests.filter(request => request.path === '/admin/auth/sign-in/email')).toHaveLength(signInCount)
 })
 
 test('incompatible backend lists its supported versions and blocks authentication', async ({ page, api }) => {
   api.compatibilityBody = { api: 'silug-admindesk', supportedApiVersions: [2, 3] }
   await page.goto('/')
-  await enterCredentials(page)
   await expect(page.getByRole('alert')).toContainText('Required AdminDesk API version: 1.')
   await expect(page.getByRole('alert')).toContainText('Backend-supported AdminDesk API versions: 2, 3.')
   expect(api.requests.map(request => request.path)).toEqual(['/admin/compatibility'])
-  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('')
+  expect(api.requests.some(request => request.method === 'POST')).toBe(false)
 })
 
 test('missing compatibility endpoint explains the requirement without inventing a backend version', async ({ page, api }) => {
   api.compatibilityStatus = 404
   api.compatibilityBody = { message: 'Not found' }
   await page.goto('/')
-  await enterCredentials(page)
   await expect(page.getByRole('alert')).toContainText('Required AdminDesk API version: 1.')
   await expect(page.getByRole('alert')).toContainText('Backend-supported AdminDesk API versions: unknown.')
   expect(api.requests).toHaveLength(1)
@@ -149,7 +190,6 @@ test('missing compatibility endpoint explains the requirement without inventing 
 test('malformed compatibility data never passes the authentication gate', async ({ page, api }) => {
   api.compatibilityBody = { api: 'silug-admindesk', supportedApiVersions: [1, '2'] }
   await page.goto('/')
-  await enterCredentials(page)
   await expect(page.getByRole('alert')).toContainText('Required AdminDesk API version: 1.')
   await expect(page.getByRole('alert')).toContainText('Backend-supported AdminDesk API versions: unknown.')
   expect(api.requests).toHaveLength(1)
@@ -191,4 +231,84 @@ test('inventory retry and live reduced-motion changes leave navigation usable', 
   await navigation(page).getByRole('button', { name: 'Board inventory', exact: true }).click()
   await expect(page.getByRole('button', { name: `Open board ${mobileBoardId}`, exact: true })).toBeVisible()
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true)
+})
+
+
+test('cookie session restores root and deep board URLs without a sign-in flash', async ({ page, api }) => {
+  await signIn(page)
+  await expect(page.locator('.stats-grid svg')).toHaveCount(4)
+  await expect(page.locator('.metric-label')).toHaveText(['All boards', 'In stock', 'Tested', 'Shipped'])
+  const cookie = (await page.context().cookies()).find(value => value.name === 'silug_fixture_session')
+  expect(cookie?.httpOnly).toBe(true)
+  expect(await page.evaluate(() => document.cookie)).not.toContain('fixture-cookie-only')
+  let release!: () => void
+  api.sessionGate = new Promise<void>(resolve => { release = resolve })
+  const before = api.requests.length
+  try {
+    await page.goto(`/boards/${mobileBoardId}`)
+    await expect(page.getByRole('heading', { name: 'Checking your session…', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: mobileBoardId, exact: true })).toHaveCount(0)
+    expect(api.requests.slice(before).every(request => ['/admin/session', '/admin/compatibility'].includes(request.path))).toBe(true)
+  } finally { api.sessionGate = null; release() }
+  await expect(page.getByRole('heading', { name: mobileBoardId, exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: mobileBoardId, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to inventory', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Board inventory', exact: true })).toBeVisible()
+  expect(api.requests.every(request => request.headers.authorization === undefined)).toBe(true)
+  expect(api.requests.filter(request => request.path === '/admin/compatibility').every(request => request.headers.cookie === undefined)).toBe(true)
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain('fixture-cookie-only')
+})
+
+test('anonymous settings are a full page with browser Back and no authentication required', async ({ page, api }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Open Settings', exact: true }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back to sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk', exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+  expect(api.requests.some(request => request.path === '/admin/auth/sign-in/email')).toBe(false)
+})
+
+test('stored stale location requires an explicit map click; missing or no-fix reports expose no map', async ({ page, api }) => {
+  await signIn(page)
+  await page.getByRole('button', { name: `Open board ${mobileBoardId}`, exact: true }).click()
+  await expect(page.getByText('Coordinates may be stale.', { exact: false })).toBeVisible()
+  await expect(page.getByText('stale', { exact: true })).toBeVisible()
+  expect(api.mapRequests).toHaveLength(0)
+  await expect(page.getByRole('button', { name: 'Show map', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Show map', exact: true }).click()
+  await expect.poll(() => api.mapRequests.length).toBe(1)
+  const map = new URL(api.mapRequests[0]!)
+  expect(map.searchParams.get('marker')).toBe('14.5,121')
+  expect(map.href).not.toContain(mobileBoardId)
+  expect(map.href).not.toContain('example.test')
+  await expect(page.frameLocator('iframe').getByText('Mock map; no external tiles')).toBeVisible()
+  api.locationMode = 'no_fix'
+  await page.reload()
+  await expect(page.getByText('No valid reported GPS fix', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show map', exact: true })).toHaveCount(0)
+  api.locationMode = 'not_reported'
+  await page.reload()
+  await expect(page.getByText('No telemetry has been reported.', { exact: true })).toBeVisible()
+  await expect(page.locator('iframe')).toHaveCount(0)
+  expect(api.mapRequests).toHaveLength(1)
+})
+
+test('an expired or disabled server session returns the deep page to sign-in without protected data', async ({ page, api }) => {
+  await signIn(page)
+  await page.goto(`/boards/${mobileBoardId}`)
+  await expect(page.getByRole('heading', { name: mobileBoardId, exact: true })).toBeVisible()
+  api.authenticated = false
+  const before = api.requests.length
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: mobileBoardId, exact: true })).toHaveCount(0)
+  expect(api.requests.slice(before).every(request => ['/admin/compatibility', '/admin/session'].includes(request.path))).toBe(true)
 })

@@ -1,4 +1,5 @@
 import { test as base, expect, type Page, type Route } from '@playwright/test'
+import type { BoardDetail } from '../../app/types/board-detail'
 import type { Board, StaffRole } from '../../app/types/inventory'
 
 export const appOrigin = 'http://127.0.0.1:3211'
@@ -22,6 +23,9 @@ export interface ApiRequest {
 export class MockAdminApi {
   role: StaffRole = 'administrator'
   authenticated = false
+  sessionGate: Promise<void> | null = null
+  locationMode: 'available'|'no_fix'|'not_reported' = 'available'
+  mapRequests: string[] = []
   compatibilityStatus = 200
   compatibilityBody: unknown = { api: 'silug-admindesk', supportedApiVersions: [1] }
   rejectNextPath = ''
@@ -48,6 +52,10 @@ export class MockAdminApi {
     await page.context().route('**/*', async route => {
       const url = new URL(route.request().url())
       if (url.origin === appOrigin) return route.continue()
+      if (url.origin === 'https://www.openstreetmap.org' && url.pathname === '/export/embed.html') {
+        this.mapRequests.push(url.href)
+        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Isolated map fixture</title><p>Mock map; no external tiles</p>' })
+      }
       if (url.origin !== apiOrigin) {
         this.unexpectedRequests.push(`${route.request().method()} ${url.origin}${url.pathname}`)
         return route.abort('blockedbyclient')
@@ -61,6 +69,7 @@ export class MockAdminApi {
     const method = request.method()
     const headers = {
       'access-control-allow-origin': appOrigin,
+      'access-control-allow-credentials': 'true',
       'access-control-allow-headers': 'accept,authorization,content-type,x-silug-admin-api-version',
       'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS',
       'cache-control': 'no-store',
@@ -68,22 +77,23 @@ export class MockAdminApi {
     const json = (body: unknown, status = 200) => route.fulfill({ status, headers, json: body })
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const body = request.postData() ? request.postDataJSON() as Record<string, unknown> : null
-    const entry: ApiRequest = { method, path: url.pathname, query: url.searchParams, headers: request.headers(), body }
+    const entry: ApiRequest = { method, path: url.pathname, query: url.searchParams, headers: await request.allHeaders(), body }
     this.requests.push(entry)
     const path = url.pathname
     if (path === '/admin/compatibility') return json(this.compatibilityBody, this.compatibilityStatus)
     if (path === '/admin/auth/sign-in/email' && method === 'POST') {
       this.authenticated = true
-      return json({ token: 'fixture-session-token' })
+      return route.fulfill({ status: 200, headers: { ...headers, 'set-cookie': 'silug_fixture_session=fixture-cookie-only; HttpOnly; SameSite=Lax; Path=/admin' }, json: { success: true } })
     }
-    if (!this.authenticated || entry.headers.authorization !== 'Bearer fixture-session-token') return json({ message: 'Session required' }, 401)
+    if (path === '/admin/session' && this.sessionGate) await this.sessionGate
+    if (!this.authenticated || !entry.headers.cookie?.includes('silug_fixture_session=fixture-cookie-only')) return json({ message: 'Session required' }, 401)
     if (this.rejectNextPath === path) {
       this.rejectNextPath = ''
       return json({ code: 'ADMIN_API_VERSION_UNSUPPORTED', api: 'silug-admindesk', supportedApiVersions: [2] }, 426)
     }
     if (path === '/admin/auth/sign-out' && method === 'POST') {
       this.authenticated = false
-      return json({ success: true })
+      return route.fulfill({ status: 200, headers: { ...headers, 'set-cookie': 'silug_fixture_session=; HttpOnly; SameSite=Lax; Path=/admin; Max-Age=0' }, json: { success: true } })
     }
     if (path === '/admin/session') return json({ user: { id: 'staff-admin', name: 'Test Administrator', email: testEmail }, role: this.role })
     if (path === '/admin/dependencies') return json(this.dependencies)
@@ -94,6 +104,17 @@ export class MockAdminApi {
       const status = url.searchParams.get('status') || ''
       const items = this.boards.filter(board => (!status || board.status === status) && (!search || `${board.moduleId} ${board.serialNumber} ${board.batch}`.toLowerCase().includes(search)))
       return json({ ...this.paged(items), summary: Object.fromEntries(['total', 'produced', 'tested', 'stocked', 'shipped', 'retired'].map(key => [key, key === 'total' ? this.boards.length : this.boards.filter(board => board.status === key).length])) })
+    }
+    if (path.endsWith('/details') && path.startsWith('/admin/boards/')) {
+      const board = this.boards.find(value => value.moduleId === path.split('/')[3])
+      if (!board) return json({}, 404)
+      const detail: BoardDetail = { board, operationalAccess: this.role === 'administrator' ? 'available' : 'administrator_required', operational: this.role !== 'administrator' ? null : {
+        registration: { registered: true, name: 'Workshop door', registeredAt: createdAt, organization: { id: organization.id, name: organization.name }, legacyRegistrationCount: 0 },
+        telemetry: { availability: this.locationMode === 'not_reported' ? 'not_reported' : 'available', observedAt: this.locationMode === 'not_reported' ? null : createdAt, freshness: this.locationMode === 'not_reported' ? 'not_reported' : 'stale', staleAfterSeconds: 300, timestampScope: 'merged_snapshot', statusCode: 1, alarmCode: 0, alarmCounter: 2, batteryMillivolts: 3700 },
+        location: { availability: this.locationMode, latitude: this.locationMode === 'available' ? 14.5 : null, longitude: this.locationMode === 'available' ? 121 : null, altitudeMeters: null, gpsStatus: this.locationMode === 'available' ? 1 : 0, fixType: this.locationMode === 'available' ? 1 : 0, satellites: 5, pdop: null, hdop: null, vdop: null, timestampScope: 'merged_snapshot' },
+        history: { availability: 'not_stored' },
+      } }
+      return json(detail)
     }
     if (path.startsWith('/admin/boards/') && method === 'PATCH') {
       if (this.role === 'viewer') return json({ message: 'Forbidden' }, 403)

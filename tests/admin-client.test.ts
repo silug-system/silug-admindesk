@@ -186,3 +186,33 @@ test('malformed preflight JSON names the client contract and explicitly unknown 
  const client=createAdminClient('https://api.example.com',(async()=>new Response('not-json')) as typeof fetch)
  await assert.rejects(client.request('/admin/boards'),(error:Error)=>{assert.match(error.message,/Required AdminDesk API version: 1\./);assert.match(error.message,/Backend-supported AdminDesk API versions: unknown\./);return true})
 })
+
+
+test('reload restores only a validated cookie session; compatibility omits credentials and no bearer persistence is required',async()=>{
+ const requests:{url:string,options:RequestInit}[]=[]
+ const fetcher=(async(url:string,options:RequestInit)=>{requests.push({url,options});return Response.json(url.endsWith('/compatibility')?contract:{user:{id:'cookie-staff',email:'staff@example.test',name:'Staff'},role:'operator'})}) as typeof fetch
+ const session=await createAdminClient('https://api.example.com',fetcher).restoreSession()
+ assert.equal(session?.role,'operator');assert.equal(requests[0]?.options.credentials,'omit');assert.equal(requests[1]?.options.credentials,'include');assert.equal((requests[1]?.options.headers as Record<string,string>).Authorization,undefined)
+})
+test('anonymous bootstrap is quiet while network failures remain recoverable errors',async()=>{
+ const client=createAdminClient('https://api.example.com',(async(url:string)=>url.endsWith('/compatibility')?Response.json(contract):Response.json({}, {status:401})) as typeof fetch)
+ let notified=false;client.onUnauthorized(()=>{notified=true});assert.equal(await client.restoreSession(),null);assert.equal(notified,false)
+ const offline=createAdminClient('https://api.example.com',(async()=>{throw new Error('offline')}) as typeof fetch)
+ await assert.rejects(offline.restoreSession(),/Cannot reach/)
+})
+test('restored cookie session receives mid-session426 cleanup without requiring a memory bearer',async()=>{
+ let reject=false,cleared=false
+ const client=createAdminClient('https://api.example.com',(async(url:string)=>url.endsWith('/compatibility')?Response.json(contract):reject?Response.json({supportedApiVersions:[2]},{status:426}):Response.json({user:{id:'1'},role:'viewer'})) as typeof fetch)
+ client.onUnauthorized(()=>{cleared=true});await client.restoreSession();reject=true;await assert.rejects(client.request('/admin/boards'),/Backend-supported AdminDesk API versions: 2/);assert.equal(cleared,true)
+})
+
+test('cookie-only sign-in needs a valid active staff session rather than a returned bearer',async()=>{
+ const client=createAdminClient('https://api.example.com',(async(url:string,options:RequestInit)=>{
+ if(url.endsWith('/compatibility'))return Response.json(contract)
+ assert.equal(options.credentials,'include')
+ return Response.json(url.endsWith('/sign-in/email')?{user:{id:'1'}}:{user:{id:'1'},role:'administrator'})
+ }) as typeof fetch)
+ assert.equal((await client.signIn('staff@example.test','test-password')).role,'administrator')
+ const invalid=createAdminClient('https://api.example.com',(async(url:string)=>Response.json(url.endsWith('/compatibility')?contract:{user:{id:'1'},role:'untrusted'})) as typeof fetch)
+ await assert.rejects(invalid.restoreSession(),/invalid staff session/)
+})

@@ -34,6 +34,7 @@ export function validateApiBase(value: string): string {
 export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch) {
   const origin = validateApiBase(baseUrl)
   let token: string | null = null
+  let authenticatedSession = false
   let compatibility: Promise<void> | undefined
   let onUnauthorized: ((error?: AdminApiError) => void) | undefined
 
@@ -43,7 +44,7 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
     if (authenticated && token) headers.Authorization = `Bearer ${token}`
     try {
       return await fetcher(`${origin}${path}`, {
-        method: options.method || 'GET', headers, credentials: 'omit', cache: 'no-store',
+        method: options.method || 'GET', headers, credentials: authenticated ? 'include' : 'omit', cache: 'no-store',
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: options.signal ?? AbortSignal.timeout(20000),
       })
@@ -55,8 +56,9 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
 
   function incompatible(contract: unknown = null) {
     const error = new AdminApiError(426, incompatibilityMessage(contract))
-    const wasAuthenticated = token !== null
+    const wasAuthenticated = authenticatedSession
     token = null
+    authenticatedSession = false
     compatibility = undefined
     if (wasAuthenticated) onUnauthorized?.(error)
     return error
@@ -82,7 +84,7 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
     const response = await send(path, options)
     if (!response.ok) {
       if (response.status === 426) throw incompatible(await readContract(response))
-      if (response.status === 401) { token = null; onUnauthorized?.() }
+      if (response.status === 401) { const wasAuthenticated=authenticatedSession || token!==null; token = null; authenticatedSession = false; if(wasAuthenticated)onUnauthorized?.() }
       const messages: Record<number, string> = {
         400: 'Check the required fields and entered values.',
         401: 'Your session has ended. Sign in again.',
@@ -100,19 +102,30 @@ export function createAdminClient(baseUrl: string, fetcher: typeof fetch = fetch
 
   return {
     request,
+    async restoreSession(): Promise<StaffSession | null> {
+      try {
+        const session = await request<StaffSession>('/admin/session')
+        if (!session?.user?.id || !['administrator','operator','viewer'].includes(session.role)) throw new Error('The backend returned an invalid staff session.')
+        authenticatedSession = true
+        return session
+      } catch (error) { authenticatedSession = false; if (error instanceof AdminApiError && error.status === 401) return null; throw error }
+    },
     onUnauthorized(callback: (error?: AdminApiError) => void) { onUnauthorized = callback },
     async signIn(email: string, password: string): Promise<StaffSession> {
       token = null
+      authenticatedSession = false
       try {
         const result = await request<{ token?: string }>('/admin/auth/sign-in/email', { method: 'POST', body: { email: email.trim().toLowerCase(), password } })
-        if (!result.token || typeof result.token !== 'string') throw new Error('The backend did not return a staff session.')
-        token = result.token
-        return await request<StaffSession>('/admin/session')
-      } catch (error) { token = null; throw error }
+        token = typeof result.token === 'string' ? result.token : null
+        const session = await request<StaffSession>('/admin/session')
+        if (!session?.user?.id || !['administrator','operator','viewer'].includes(session.role)) throw new Error('The backend returned an invalid staff session.')
+        authenticatedSession = true
+        return session
+      } catch (error) { token = null; authenticatedSession = false; throw error }
     },
     async signOut() {
       try { await request('/admin/auth/sign-out', { method: 'POST', body: {} }) }
-      finally { token = null }
+      finally { token = null; authenticatedSession = false }
     },
   }
 }

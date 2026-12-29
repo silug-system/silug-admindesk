@@ -23,9 +23,19 @@ try {
   const captured = [];
   const capture = async (name, locator, options = {}) => { await locator.screenshot({ path: asset(name), ...options }); captured.push(name); };
   await page.goto('http://127.0.0.1:3211');
-  await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk' })).toBeVisible();
+  try { await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk' })).toBeVisible({ timeout: 20000 }); }
+  catch (error) { console.log(JSON.stringify({ requests: api.requests.map(value => value.path), unexpected: api.unexpectedRequests, errors: api.pageErrors, main: await page.locator('main').innerText() })); throw error; }
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await capture('sign-in', page.locator('.app-frame'));
+  await page.getByRole('button', { name: 'Open Settings', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
+  const anonTop = await page.getByRole('button', { name: 'Back to sign in' }).boundingBox();
+  const anonBottom = await page.locator('.settings-view').boundingBox();
+  if (!anonTop || !anonBottom) throw new Error('Signed-out settings unavailable');
+  await page.screenshot({ path: asset('settings-signed-out'), clip: { x: anonTop.x, y: anonTop.y, width: anonBottom.width, height: anonBottom.y+anonBottom.height-anonTop.y } });
+  captured.push('settings-signed-out');
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
   await page.getByLabel('Email address').fill(testEmail);
   await page.getByLabel('Password', { exact: true }).fill(testPassword);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -42,9 +52,23 @@ try {
   const provisional = page.locator('tbody tr').filter({ has: page.locator('.inline-note') }).first();
   await expect(provisional).toBeVisible();
   await provisional.locator('.board-link').click();
-  await expect(boardDialog.getByRole('heading', { name: 'Board details', exact: true })).toBeVisible();
-  await capture('board-details', boardDialog);
-  await boardDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page).toHaveURL(/\/boards\/0011223344556677$/);
+  await expect(page.getByRole('heading', { name: 'Inventory record' })).toBeVisible();
+  await capture('board-details', page.locator('.board-page-grid > section').first());
+  const operations = page.getByRole('heading', { name: 'Operational snapshot' }).locator('..');
+  const location = page.getByRole('heading', { name: 'Last reported location' }).locator('..');
+  await location.scrollIntoViewIfNeeded();
+  const firstBox = await operations.boundingBox(), lastBox = await location.boundingBox();
+  if (!firstBox || !lastBox) throw new Error('Operational panels unavailable');
+  await page.screenshot({ path: asset('board-operational'), clip: { x: Math.min(firstBox.x,lastBox.x), y: firstBox.y, width: Math.max(firstBox.x+firstBox.width,lastBox.x+lastBox.width)-Math.min(firstBox.x,lastBox.x), height: Math.max(firstBox.y+firstBox.height,lastBox.y+lastBox.height)-firstBox.y } });
+  captured.push('board-operational');
+  api.boards[0].notes = 'External fixture update';
+  await Promise.all([page.waitForResponse(response => response.url().endsWith('/details') && response.status() === 200), page.getByRole('button', { name: 'Refresh', exact: true }).click()]);
+  await expect(page.getByRole('heading', { name: 'Inventory record' })).toBeVisible();
+  console.log('Refresh check Notes value:', await page.locator('.board-page-grid textarea[name="notes"]').inputValue());
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Inventory record' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to inventory' }).click();
   await page.getByRole('button', { name: 'Mobile users', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mobile users', exact: true })).toBeVisible();
   await expect(page.locator('tbody tr').first()).toBeVisible();
@@ -76,9 +100,6 @@ try {
   await expect(page.getByRole('heading', { name: 'Welcome to AdminDesk' })).toBeVisible();
   api.compatibilityBody = { api: 'silug-admindesk', supportedApiVersions: [2] };
   await page.reload();
-  await page.getByLabel('Email address').fill(testEmail);
-  await page.getByLabel('Password', { exact: true }).fill(testPassword);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Required AdminDesk API version: 1');
   await capture('backend-compatibility', page.getByRole('alert'));
   if (api.unexpectedRequests.length || api.pageErrors.length) throw new Error('Unexpected request/page error');

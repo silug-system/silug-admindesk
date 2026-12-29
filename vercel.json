@@ -3,5 +3,19 @@
   "framework": "nuxtjs",
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm build",
-  "outputDirectory": ".output/public"
+  "outputDirectory": ".output/public",
+  "rewrites": [
+    {
+      "source": "/boards/:moduleId",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:view(mobile-users|organizations|staff|activity)",
+      "destination": "/index.html"
+    }
+  ]
 }

@@ -78,9 +78,11 @@ def export(source, output, fonts, link_base):
                 'sign-in.png': 250,
                 'mobile-users.png': 180,
                 'organization-details.png': 220,
-                'board-details.png': 400,
+                'board-details.png': 350,
                 'add-staff.png': 250,
                 'settings.png': 285,
+                'settings-signed-out.png': 135,
+                'board-operational.png': 230,
                 'backend-compatibility.png': 160,
             }.get(asset.name, 300)
             scale = min(499 / image.imageWidth, max_height / image.imageHeight, 1)
